@@ -81,6 +81,9 @@ select{font-weight:500;appearance:none;-webkit-appearance:none;padding-right:36p
 .card{background:var(--card);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);cursor:pointer;display:flex;flex-direction:column}
 .card .ph{position:relative;margin:8px 8px 0;border-radius:20px;overflow:hidden;aspect-ratio:4/3;background:var(--ice2)}
 .card .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.pick{display:inline-flex;align-items:center;gap:4px;background:var(--blue);color:#fff;border-radius:10px;padding:3px 9px;font-size:12px;font-weight:600;letter-spacing:.02em}
+.card .pick{position:absolute;left:8px;bottom:8px;box-shadow:0 2px 8px rgba(20,33,58,.25)}
+.hd .pick{margin-bottom:8px}
 .fav{position:absolute;right:8px;top:8px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.94);
   display:grid;place-items:center;color:#9aa5b6;box-shadow:0 2px 8px rgba(16,27,45,.15);padding:0}
 .fav svg{width:19px;height:19px}
@@ -316,7 +319,9 @@ function fitAll(){
 $('#fitBtn').onclick=fitAll;
 
 // ---- list ----
-const CATS=['すべて','♥ お気に入り','イタリアン','フレンチ','シーフード','ステーキ','アジア','中東・地中海','メキシカン','アメリカン','コース料理','バー'];
+const PICK='◆ おすすめ';
+const isPick=r=>typeof PICKS!=='undefined'&&PICKS.includes(r.id);
+const CATS=['すべて',...(typeof PICKS!=='undefined'&&PICKS.length?[PICK]:[]),'♥ お気に入り','イタリアン','フレンチ','シーフード','ステーキ','アジア','中東・地中海','メキシカン','アメリカン','コース料理','バー'];
 function catOf(r){const s=r.ja+' '+r.en;const c=[];
   if(/イタリア/.test(s))c.push('イタリアン');if(/フレンチ|French/.test(s))c.push('フレンチ');
   if(/シーフード|オイスター|Seafood/.test(s))c.push('シーフード');if(/ステーキ|Steak/.test(s))c.push('ステーキ');
@@ -324,7 +329,7 @@ function catOf(r){const s=r.ja+' '+r.en;const c=[];
   if(/中東|ポルトガル/.test(s))c.push('中東・地中海');if(/メキシ/.test(s))c.push('メキシカン');
   if(/アメリカ|American/.test(s))c.push('アメリカン');if(/コース|テイスティング/.test(s))c.push('コース料理');
   if(/バー|ラウンジ|サパー|Bar|Lounge/.test(s))c.push('バー');return c;}
-function visible(){return RESTAURANTS.filter(r=>filter==='すべて'||(filter==='♥ お気に入り'?favs.has(r.id):catOf(r).includes(filter)))}
+function visible(){return RESTAURANTS.filter(r=>filter==='すべて'||(filter===PICK?isPick(r):filter==='♥ お気に入り'?favs.has(r.id):catOf(r).includes(filter)))}
 function sorted(){const a=visible().slice();
   const by={dist:(x,y)=>(distOf(x)??0)-(distOf(y)??0)||x.name.localeCompare(y.name),
     rating:(x,y)=>(y.g?y.g[0]:0)-(x.g?x.g[0]:0)||(y.g?y.g[1]:0)-(x.g?x.g[1]:0),
@@ -350,7 +355,7 @@ $('#sortBtn').onclick=()=>openPicker('並べ替え',SORTS,sortBy,v=>{sortBy=v;st
 function renderList(){
   const a=sorted();$('#count').textContent=a.length+' 軒';
   $('#list').innerHTML=a.length?a.map(r=>`<div class="card" data-id="${r.id}">
-    <div class="ph"><img loading="lazy" src="${photo(r.p[0],400)}" alt="">${r.g?`<span class="rt"><b>★</b> ${r.g[0].toFixed(1)}</span>`:''}${favBtn(r)}</div>
+    <div class="ph"><img loading="lazy" src="${photo(r.p[0],400)}" alt="">${r.g?`<span class="rt"><b>★</b> ${r.g[0].toFixed(1)}</span>`:''}${isPick(r)?'<span class="pick">◆ おすすめ</span>':''}${favBtn(r)}</div>
     <div class="b"><div class="lab">${esc(r.ja)}</div><h3>${esc(r.name)}</h3>
       <div class="meta"><span>${esc(price(r))}</span>${base?`<span class="dist">${fmtDist(distOf(r))}</span>`:`<span>${esc(r.hood)}</span>`}</div></div></div>`).join(''):`<div class="empty">${filter==='♥ お気に入り'?'まだお気に入りがありません。<br>写真の ♡ をタップすると追加できます。':'該当するレストランがありません'}</div>`;
 }
@@ -374,7 +379,7 @@ function openSheet(id){
     <div class="gal" id="gal">${r.p.map(p=>`<img src="${photo(p,800)}" alt="">`).join('')}</div></div>
     <div class="dots" id="dots">${r.p.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>
     <div class="sb">
-      <div class="hd">${favBtn(r)}<div class="lab">${esc(r.ja)} · ${esc(r.hood)}</div>
+      <div class="hd">${favBtn(r)}${isPick(r)?'<span class="pick">◆ 作者のおすすめ</span>':''}<div class="lab">${esc(r.ja)} · ${esc(r.hood)}</div>
         <h2>${esc(r.name)}</h2><div class="en">${esc(r.en)}</div></div>
       <div class="stat">
         <div><b>${r.g?r.g[0].toFixed(1)+'<span class="stars" style="font-size:15px"> ★</span>':'—'}</b><small>${r.g?'Google '+r.g[1].toLocaleString()+'件':'Google評価'}</small></div>
