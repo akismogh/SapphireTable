@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eef2f7">
+<title>Sapphire Table</title>
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<style>
+@font-face{font-family:Outfit;font-weight:400;src:url(fonts/outfit-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-weight:500;src:url(fonts/outfit-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-weight:600;src:url(fonts/outfit-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-weight:700;src:url(fonts/outfit-latin-700-normal.woff2) format("woff2")}
+:root{
+  --bg:#eef2f7; --card:#ffffff; --card2:#f6f8fb; --ink:#101b2d; --sub:#8b95a7; --line:#e7ecf3;
+  --blue:#5aa9f6; --blue-d:#2f86e0; --ice:#dcecfd; --ice2:#eef5fe; --navy:#14213a; --on-navy:#fff;
+  --star:#f5a524; --heart:#f0507a; --shadow:0 10px 28px rgba(28,52,94,.07),0 1px 2px rgba(28,52,94,.04);
+  --r:26px; --muted:#b9c3d2;
+  --top:var(--android-sbar-top,0px); --bot:var(--android-nav-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0d1828;--card:#15233a;--card2:#1a2a44;--ink:#eef3fb;--sub:#8796ae;--line:#22324d;
+    --ice:#1f3d63;--ice2:#1a3352;--navy:#5aa9f6;--on-navy:#0d1828;--muted:#3d5070;--shadow:0 10px 28px rgba(0,0,0,.35)}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:Outfit,"Noto Sans JP","Hiragino Sans","Yu Gothic UI",system-ui,sans-serif;font-size:15px;
+  -webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+
+/* header: big title, muted secondary label, round action button */
+header{position:fixed;inset:0 0 auto 0;z-index:1000;padding:calc(var(--top) + 12px) 18px 10px;background:var(--bg)}
+.hrow{display:flex;align-items:center;gap:12px}
+header h1{margin:0;font-size:24px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.dia{width:11px;height:11px;background:var(--blue);transform:rotate(45deg);border-radius:2px;flex:none;opacity:.85}
+.hcity{font-size:21px;font-weight:500;color:var(--muted);white-space:nowrap}
+.hbtn{margin-left:auto;flex:none;width:36px;height:36px;border-radius:50%;border:0;background:var(--card);box-shadow:var(--shadow);
+  display:grid;place-items:center;color:var(--ink)}
+.hbtn svg{width:18px;height:18px}
+header .sub{font-size:13px;color:var(--sub);margin:4px 0 0 21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+main{position:fixed;left:0;right:0;top:calc(var(--top) + 60px);bottom:0}
+.view{position:absolute;inset:0;display:none;overflow:auto}
+.view.on{display:block}
+.mapcard{position:relative;height:42vh;min-height:240px;margin:6px 14px 14px;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);transition:height .25s ease}
+.mapcard.big{height:68vh}
+#map{position:absolute;inset:0}
+
+/* toolbar */
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 14px 10px}
+.bar select{flex:1;max-width:260px}
+.sortrow{padding:0 14px 12px;display:flex;gap:10px;align-items:center}
+.pick{flex:1;min-width:0;display:flex;align-items:center;gap:8px;border:0;background:var(--card);border-radius:16px;padding:10px 14px;
+  box-shadow:var(--shadow);font-weight:500;text-align:left}
+.pick span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick svg{width:14px;height:14px;color:var(--sub);flex:none}
+.pk-bg{position:fixed;inset:0;z-index:3000;background:rgba(13,24,40,.45);display:none;align-items:flex-end}
+.pk-bg.on{display:flex}
+.pk{transition:transform .25s cubic-bezier(.2,.8,.2,1);width:100%;max-height:75vh;overflow:auto;background:var(--bg);border-radius:28px 28px 0 0;padding:6px 14px calc(var(--bot) + 16px)}
+.pk-h{position:sticky;top:0;background:var(--bg);padding:0 4px 10px;z-index:1}
+.pk-h .grab{margin:4px auto 12px}
+.pk-h b{display:block;font-size:17px;font-weight:600}
+.pk-list{background:var(--card);border-radius:22px;box-shadow:var(--shadow);overflow:hidden}
+.pk-list button{display:flex;align-items:center;width:100%;border:0;background:none;padding:15px 18px;font-size:15.5px;text-align:left;border-top:1px solid var(--line)}
+.pk-list button:first-child{border-top:0}
+.pk-list button.on{color:var(--blue-d);font-weight:600;background:var(--ice2)}
+.pk-list button.on:after{content:"✓";margin-left:auto;font-weight:700}
+.row{display:flex;gap:10px;align-items:center}
+select,input[type=text]{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);
+  border-radius:16px;padding:10px 14px;min-width:0;outline:none}
+select{font-weight:500;appearance:none;-webkit-appearance:none;padding-right:36px;box-shadow:var(--shadow);border:0;
+  background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238b95a7' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 14px center}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 4px;margin:0 -2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:0;background:var(--card);border-radius:16px;padding:9px 15px;font-size:13.5px;white-space:nowrap;color:var(--sub);box-shadow:var(--shadow)}
+.chip.on{background:var(--ice);color:var(--navy);font-weight:600}
+.count{font-size:13px;color:var(--sub);margin-left:auto;white-space:nowrap}
+
+/* list: two-up tiles like the device grid */
+.list{padding:4px 14px 24px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:var(--card);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);cursor:pointer;display:flex;flex-direction:column}
+.card .ph{position:relative;margin:8px 8px 0;border-radius:20px;overflow:hidden;aspect-ratio:4/3;background:var(--ice2)}
+.card .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.fav{position:absolute;right:8px;top:8px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.94);
+  display:grid;place-items:center;color:#9aa5b6;box-shadow:0 2px 8px rgba(16,27,45,.15);padding:0}
+.fav svg{width:19px;height:19px}
+.fav.on{color:var(--heart)}
+.fav.on svg{fill:currentColor}
+.hd{position:relative}
+.hd .fav{top:14px;right:14px;width:42px;height:42px;background:var(--card2);box-shadow:none}
+.hd h2{padding-right:48px}
+.pin.isfav{background:var(--heart);color:#fff}
+.pin.isfav b{color:#fff}
+.pin.isfav small{color:#fff}
+.pin.isfav:after{border-top-color:var(--heart)}
+.chip.favchip.on{background:#ffe3ea;color:#c2264f}
+@media (prefers-color-scheme:dark){.chip.favchip.on{background:#4a1f2d;color:#ff8fab}}
+.card .rt{position:absolute;left:8px;top:8px;background:rgba(255,255,255,.94);color:#101b2d;border-radius:12px;padding:3px 8px;font-size:12.5px;font-weight:600}
+.card .rt b{color:var(--star)}
+.card .b{padding:10px 14px 14px;min-width:0}
+.lab{font-size:12.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card h3{margin:2px 0 0;font-size:16px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .meta{margin-top:8px}
+.meta{font-size:13px;color:var(--sub);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.dist{font-weight:600;color:var(--blue-d)}
+@media (prefers-color-scheme:dark){.dist{color:var(--blue)}}
+.tag{display:inline-block;font-size:12.5px;background:var(--ice);color:var(--navy);border-radius:10px;padding:3px 10px;font-weight:600}
+.stars{color:var(--star);font-weight:600}
+
+/* map pins: white pills with a pointer */
+.pin{background:var(--card);color:var(--ink);border-radius:14px;padding:3px 8px;font-size:12px;font-weight:600;
+  white-space:nowrap;box-shadow:0 4px 12px rgba(16,27,45,.22);transform:translate(-50%,-100%);position:absolute;left:0;top:-6px;line-height:1.3}
+.pin b{color:var(--star)}
+.pin .nm{display:none}
+.zoomed .pin .nm{display:inline}
+.pin small{display:none;font-size:10.5px;font-weight:500;color:var(--blue-d)}
+.zoomed .pin small{display:block}
+.pin:after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:var(--card)}
+.home{width:20px;height:20px;border-radius:50%;background:var(--blue);border:4px solid #fff;box-shadow:0 0 0 8px rgba(90,169,246,.25),0 2px 8px rgba(0,0,0,.25);
+  transform:translate(-50%,-50%);position:absolute}
+.leaflet-container{font-family:inherit;background:var(--card2)}
+.leaflet-bar{border:0!important;box-shadow:var(--shadow)!important;border-radius:16px!important;overflow:hidden}
+.leaflet-bar a{width:40px!important;height:40px!important;line-height:40px!important;color:var(--ink)!important;background:var(--card)!important;border-color:var(--line)!important}
+.mapbtn{position:absolute;right:12px;bottom:12px;z-index:500;background:var(--navy);color:var(--on-navy);border:0;border-radius:18px;padding:11px 16px;
+  box-shadow:var(--shadow);font-size:13.5px;font-weight:600}
+
+.mapbtn.l{right:auto;left:12px;background:var(--card);color:var(--ink)}
+.list{padding-bottom:calc(var(--bot) + 24px)!important}
+.set{padding-bottom:calc(var(--bot) + 24px)!important}
+.hbtn.on{background:var(--navy);color:var(--on-navy)}
+
+/* detail sheet */
+.sheet-bg{position:fixed;inset:0;z-index:2000;background:rgba(13,24,40,.45);display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:2001;max-height:90vh;overflow:auto;background:var(--bg);
+  border-radius:32px 32px 0 0;transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);padding-bottom:calc(var(--bot) + 18px)}
+.sheet.on{transform:none}
+.sheet-bg.on{display:block}
+.grab{width:44px;height:5px;border-radius:3px;background:var(--muted);margin:10px auto 0}
+.dragging{transition:none!important}
+.gwrap{position:relative;margin:12px 14px 0;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.gal::-webkit-scrollbar{display:none}
+.gal img{flex:none;width:100%;height:220px;object-fit:cover;scroll-snap-align:start}
+.dots{display:flex;justify-content:center;gap:6px;margin:12px 0 0}
+.dots i{width:22px;height:4px;border-radius:2px;background:var(--line)}
+.dots i.on{width:40px;background:var(--blue)}
+.sb{padding:12px 14px 0}
+.hd{background:var(--card);border-radius:var(--r);padding:16px 18px;box-shadow:var(--shadow)}
+.sb h2{margin:2px 0 0;font-size:22px;font-weight:600;letter-spacing:-.01em}
+.hd .en{font-size:13px;color:var(--sub);margin-top:2px}
+.stat{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:12px 0 0}
+.stat div{background:var(--card);border-radius:22px;padding:14px 6px 12px;text-align:center;box-shadow:var(--shadow);min-width:0}
+.stat b{display:block;font-size:22px;font-weight:500;letter-spacing:-.01em;white-space:nowrap}
+.stat small{display:block;font-size:11.5px;color:var(--sub);margin-top:4px}
+.sec{margin:12px 0 0;background:var(--card);border-radius:var(--r);padding:16px 18px;box-shadow:var(--shadow)}
+.sec h4{margin:0 0 10px;font-size:13px;font-weight:500;color:var(--sub)}
+.sec p{margin:0;line-height:1.65;font-size:14.5px}
+.dish{display:flex;flex-wrap:wrap;gap:8px}
+.dish span{background:var(--ice2);border-radius:14px;padding:7px 12px;font-size:13.5px}
+.info{display:grid;grid-template-columns:24px 1fr;gap:12px 10px;font-size:14.5px;align-items:start}
+.info svg{width:20px;height:20px;color:var(--blue);margin-top:1px}
+.info a{color:var(--blue-d);text-decoration:none;font-weight:500}
+@media (prefers-color-scheme:dark){.info a{color:var(--blue)}}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:20px;padding:15px 10px;text-decoration:none;font-weight:600;font-size:14.5px;border:0}
+.btn.pri{background:var(--navy);color:var(--on-navy)}
+.btn.sec2{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.btn.wide{grid-column:1/-1;background:var(--blue);color:#fff}
+
+/* settings: cards with "On from / Off at" style labelled fields */
+.set{padding:2px 14px 24px;display:grid;gap:12px;max-width:640px;margin:0 auto}
+.box{background:var(--card);border-radius:var(--r);padding:18px;box-shadow:var(--shadow)}
+.box h3{margin:0 0 4px;font-size:17px;font-weight:600}
+.box p.note{margin:4px 0 14px;font-size:13px;color:var(--sub);line-height:1.55}
+.field{border:1px solid var(--line);border-radius:18px;padding:9px 14px 10px;background:var(--card)}
+.field:focus-within{border-color:var(--blue)}
+.field label{display:block;font-size:12.5px;color:var(--sub)}
+.field input[type=text]{width:100%;border:0;padding:2px 0 0;font-size:17px;font-weight:500;background:transparent;border-radius:0}
+.box .row{margin-top:12px}
+.box .btn{flex:1}
+.cands{margin-top:10px;display:grid;gap:8px}
+.cands button{text-align:left;border:0;background:var(--card2);border-radius:16px;padding:11px 14px;font-size:13.5px}
+.cur{margin-top:12px;font-size:13.5px;background:var(--ice2);border-radius:16px;padding:12px 14px;line-height:1.5}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;border:0;background:var(--card2);padding:13px;border-radius:18px;color:var(--sub);font-weight:500}
+.seg button.on{background:var(--ice);color:var(--navy);font-weight:600}
+.msg{font-size:13px;color:#e0533d;margin-top:8px;min-height:1em}
+.empty{grid-column:1/-1;padding:40px 20px;text-align:center;color:var(--sub)}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <h1><span class="dia"></span>Sapphire Table</h1>
+    <span class="hcity">LA</span>
+    <button class="hbtn" id="hBtn" aria-label="設定"></button>
+  </div>
+</header>
+
+<main>
+  <section class="view on" id="v-home">
+    <div class="mapcard" id="mapcard"><div id="map"></div>
+      <button class="mapbtn l" id="bigBtn">地図を大きく</button>
+      <button class="mapbtn" id="fitBtn">全体を表示</button></div>
+    <div class="sortrow">
+      <button class="pick" id="catBtn" aria-label="ジャンル"><span></span><svg viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 1.5l5 5 5-5"/></svg></button>
+      <button class="pick" id="sortBtn" aria-label="並べ替え"><span></span><svg viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 1.5l5 5 5-5"/></svg></button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+  <section class="view" id="v-set">
+    <div class="set">
+      <div class="box">
+        <h3>基準の場所</h3>
+        <p class="note">ここからの直線距離で各レストランまでの距離を表示します。住所・地名・郵便番号などを入力してください。</p>
+        <div class="field"><label for="addr">住所・地名・郵便番号</label><input type="text" id="addr" placeholder="例: 2121 E 7th Pl, Los Angeles" autocomplete="off"></div>
+        <div class="row">
+          <button class="btn pri" id="geoBtn">検索して設定</button>
+          <button class="btn sec2" id="hereBtn">現在地を使う</button>
+        </div>
+        <div class="msg" id="msg"></div>
+        <div class="cands" id="cands"></div>
+        <div class="cur" id="cur"></div>
+      </div>
+      <div class="box">
+        <h3>距離の単位</h3>
+        <div class="seg" id="unit" style="margin-top:12px"><button data-u="mi">マイル</button><button data-u="km">キロ</button></div>
+      </div>
+      <div class="box">
+        <h3>Google評価を最新にする</h3>
+        <p class="note">Google Cloud の APIキー（Places API (New) を有効化したもの）を入れると、全店の Google 評価・口コミ数・価格帯をその場で取得し直します。34件の検索で約1ドル（毎月の無料枠内）。キーはこの端末にだけ保存されます。</p>
+        <div class="field"><label for="gkey">Google APIキー</label><input type="text" id="gkey" placeholder="AIza…" autocomplete="off" spellcheck="false"></div>
+        <div class="row"><button class="btn pri" id="gBtn">評価を更新</button></div>
+        <div class="msg" id="gmsg" style="color:var(--sub)"></div>
+      </div>
+      <div class="box">
+        <h3>このアプリについて</h3>
+        <p class="note" id="about"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet"></div>
+<div class="pk-bg" id="pkBg"><div class="pk"><div class="pk-h"><div class="grab"></div><b id="pkTitle"></b></div><div class="pk-list" id="pkList"></div></div></div>
+
+<script src="leaflet/leaflet.js"></script>
+<script src="data.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('sapphire.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem('sapphire.'+k,JSON.stringify(v))}catch(e){}}};
+const photo=(id,w)=>`https://resizer.otstatic.com/v4/photos/${id}?width=${w||600}`;
+const ICON={
+  pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+  tel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  web:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+};
+
+// ---- state ----
+let base=store.get('base',null);     // {lat,lng,label}
+let unit=store.get('unit','mi');
+let sortBy=store.get('sort','dist');
+let filter='すべて';
+// ratings fetched live with the user's own Places key override the bundled snapshot
+let favs=new Set(store.get('fav',[]));
+const HEART='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.5 7.8 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.5 3.3 4.3 6.6-1.8 4.8-9.3 9.4-9.3 9.4z"/></svg>';
+function favBtn(r){const on=favs.has(r.id);return `<button class="fav${on?' on':''}" data-fav="${r.id}" aria-label="${on?'お気に入りから外す':'お気に入りに追加'}">${HEART}</button>`}
+function toggleFav(id){favs.has(id)?favs.delete(id):favs.add(id);store.set('fav',[...favs]);
+  document.querySelectorAll(`[data-fav="${id}"]`).forEach(b=>b.classList.toggle('on',favs.has(id)));
+  renderList();renderPins();renderChips();}
+// one delegated handler for every heart (tiles and the detail sheet); it must not also open the sheet
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fav]');if(!b)return;e.stopPropagation();toggleFav(+b.dataset.fav)},true);
+let gLive=store.get('glive',{});
+RESTAURANTS.forEach(r=>{if(gLive[r.id])r.g=gLive[r.id]});
+
+function km(a,b){const R=6371,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lng-a.lng)*t;
+  const h=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function distOf(r){return base?km(base,r):null}
+function fmtDist(k){if(k==null)return '';const v=unit==='mi'?k*0.621371:k;return (v<10?v.toFixed(1):Math.round(v))+(unit==='mi'?' mi':' km');}
+function stars(r){return r.g?`<span class="stars">★ ${r.g[0].toFixed(1)}</span> <span>(${r.g[1].toLocaleString()})</span>`:'<span>Google評価 —</span>'}
+function price(r){return r.g&&r.g[2]?r.g[2]:r.ot}
+
+// ---- map ----
+const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([34.06,-118.33],11);
+L.control.zoom({position:'topright'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  {maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
+const markers={};let homeMarker=null;
+// two restaurants share 1104 Wilshire — nudge exact duplicates apart so both pins are tappable
+const seen={};
+RESTAURANTS.forEach(r=>{
+  const k=r.lat.toFixed(5)+','+r.lng.toFixed(5);const n=seen[k]=(seen[k]||0)+1;
+  const pos=[r.lat+(n-1)*0.00035,r.lng];
+  const m=L.marker(pos,{icon:L.divIcon({className:'',html:'',iconSize:[0,0]})}).addTo(map);
+  m.on('click',()=>openSheet(r.id));markers[r.id]=m;
+});
+function drawHome(){
+  if(homeMarker){map.removeLayer(homeMarker);homeMarker=null}
+  if(!base)return;
+  homeMarker=L.marker([base.lat,base.lng],{icon:L.divIcon({className:'',html:'<div class="home"></div>',iconSize:[0,0]}),zIndexOffset:1000})
+    .addTo(map).bindTooltip('基準地: '+esc(base.label),{direction:'top',offset:[0,-10]});
+}
+function fitAll(){
+  map.invalidateSize();
+  const pts=visible().map(r=>[r.lat,r.lng]);if(base)pts.push([base.lat,base.lng]);
+  // pins hang above their point, so leave more room at the top
+  if(pts.length)map.fitBounds(L.latLngBounds(pts),{paddingTopLeft:[30,50],paddingBottomRight:[30,60],maxZoom:15});
+}
+$('#fitBtn').onclick=fitAll;
+
+// ---- list ----
+const CATS=['すべて','♥ お気に入り','イタリアン','フレンチ','シーフード','ステーキ','アジア','中東・地中海','メキシカン','アメリカン','コース料理','バー'];
+function catOf(r){const s=r.ja+' '+r.en;const c=[];
+  if(/イタリア/.test(s))c.push('イタリアン');if(/フレンチ|French/.test(s))c.push('フレンチ');
+  if(/シーフード|オイスター|Seafood/.test(s))c.push('シーフード');if(/ステーキ|Steak/.test(s))c.push('ステーキ');
+  if(/韓国|台湾|タイ|東南アジア|和食|Asian|Korean|Japanese/.test(s))c.push('アジア');
+  if(/中東|ポルトガル/.test(s))c.push('中東・地中海');if(/メキシ/.test(s))c.push('メキシカン');
+  if(/アメリカ|American/.test(s))c.push('アメリカン');if(/コース|テイスティング/.test(s))c.push('コース料理');
+  if(/バー|ラウンジ|サパー|Bar|Lounge/.test(s))c.push('バー');return c;}
+function visible(){return RESTAURANTS.filter(r=>filter==='すべて'||(filter==='♥ お気に入り'?favs.has(r.id):catOf(r).includes(filter)))}
+function sorted(){const a=visible().slice();
+  const by={dist:(x,y)=>(distOf(x)??0)-(distOf(y)??0)||x.name.localeCompare(y.name),
+    rating:(x,y)=>(y.g?y.g[0]:0)-(x.g?x.g[0]:0)||(y.g?y.g[1]:0)-(x.g?x.g[1]:0),
+    reviews:(x,y)=>(y.g?y.g[1]:0)-(x.g?x.g[1]:0),name:(x,y)=>x.name.localeCompare(y.name)};
+  // favourites first, then nearest (or by name when no base is set)
+  by.fav=(x,y)=>(favs.has(y.id)-favs.has(x.id))||(base?by.dist(x,y):by.name(x,y));
+  return a.sort(by[sortBy]||by.name);}
+const SORTS=[['dist','近い順'],['rating','Google評価順'],['reviews','口コミ数順'],['fav','お気に入りを先に'],['name','名前順']];
+function renderChips(){$('#catBtn span').textContent=filter;
+  $('#sortBtn span').textContent=(SORTS.find(x=>x[0]===sortBy)||SORTS[0])[1];}
+// our own pick-list popup (native <select> dialogs can't carry a close button)
+let pkOnPick=null;
+function openPicker(title,items,cur,onPick){
+  $('#pkTitle').textContent=title;pkOnPick=onPick;
+  $('#pkList').innerHTML=items.map(([v,l])=>`<button data-v="${esc(v)}" class="${v===cur?'on':''}">${esc(l)}</button>`).join('');
+  $('#pkBg').classList.add('on');history.pushState({pk:1},'');}
+function closePicker(fromPop){if(!$('#pkBg').classList.contains('on'))return false;
+  $('#pkBg').classList.remove('on');if(fromPop!==true)history.back();return true}
+$('#pkBg').onclick=e=>{if(e.target.id==='pkBg')closePicker()};
+$('#pkList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const f=pkOnPick;closePicker();f&&f(b.dataset.v)};
+$('#catBtn').onclick=()=>openPicker('ジャンル',CATS.map(c=>[c,c]),filter,v=>{filter=v;renderAll();fitAll()});
+$('#sortBtn').onclick=()=>openPicker('並べ替え',SORTS,sortBy,v=>{sortBy=v;store.set('sort',sortBy);renderChips();renderList()});
+function renderList(){
+  const a=sorted();$('#count').textContent=a.length+' 軒';
+  $('#list').innerHTML=a.length?a.map(r=>`<div class="card" data-id="${r.id}">
+    <div class="ph"><img loading="lazy" src="${photo(r.p[0],400)}" alt="">${r.g?`<span class="rt"><b>★</b> ${r.g[0].toFixed(1)}</span>`:''}${favBtn(r)}</div>
+    <div class="b"><div class="lab">${esc(r.ja)}</div><h3>${esc(r.name)}</h3>
+      <div class="meta"><span>${esc(price(r))}</span>${base?`<span class="dist">${fmtDist(distOf(r))}</span>`:`<span>${esc(r.hood)}</span>`}</div></div></div>`).join(''):`<div class="empty">${filter==='♥ お気に入り'?'まだお気に入りがありません。<br>写真の ♡ をタップすると追加できます。':'該当するレストランがありません'}</div>`;
+}
+$('#list').onclick=e=>{const c=e.target.closest('.card');if(c)openSheet(+c.dataset.id)};
+function renderPins(){const vis=new Set(visible().map(r=>r.id));
+  RESTAURANTS.forEach(r=>{const m=markers[r.id];vis.has(r.id)?m.addTo(map):map.removeLayer(m);
+    const d=base?`<small>${fmtDist(distOf(r))}</small>`:'';const rt=r.g?'<b>★</b>'+r.g[0].toFixed(1):'<b>●</b>';
+    m.setIcon(L.divIcon({className:'',html:`<div class="pin lab${favs.has(r.id)?' isfav':''}">${favs.has(r.id)?'♥ ':''}${rt}<span class="nm"> ${esc(r.name.length>16?r.name.slice(0,15)+'…':r.name)}</span>${d}</div>`,iconSize:[0,0]}));});}
+// names only once zoomed in enough that the pins stop piling up
+function zoomClass(){document.getElementById('map').classList.toggle('zoomed',map.getZoom()>=14)}
+map.on('zoomend',zoomClass);
+
+// ---- detail sheet ----
+function openSheet(id){
+  const r=RESTAURANTS.find(x=>x.id===id);if(!r)return;
+  const q=encodeURIComponent(r.name+' '+r.addr);
+  const dir=base?`https://www.google.com/maps/dir/?api=1&origin=${base.lat},${base.lng}&destination=${q}`:`https://www.google.com/maps/dir/?api=1&destination=${q}`;
+  const tel='tel:'+r.phone.replace(/[^\d+]/g,'');
+  $('#sheet').innerHTML=`<div class="grab"></div>
+    <div class="gwrap">
+    <div class="gal" id="gal">${r.p.map(p=>`<img src="${photo(p,800)}" alt="">`).join('')}</div></div>
+    <div class="dots" id="dots">${r.p.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>
+    <div class="sb">
+      <div class="hd">${favBtn(r)}<div class="lab">${esc(r.ja)} · ${esc(r.hood)}</div>
+        <h2>${esc(r.name)}</h2><div class="en">${esc(r.en)}</div></div>
+      <div class="stat">
+        <div><b>${r.g?r.g[0].toFixed(1)+'<span class="stars" style="font-size:15px"> ★</span>':'—'}</b><small>${r.g?'Google '+r.g[1].toLocaleString()+'件':'Google評価'}</small></div>
+        <div><b>${esc(price(r))}</b><small>${r.g&&r.g[2]?'1人あたり':'価格帯'}</small></div>
+        <div><b>${base?fmtDist(distOf(r)):'—'}</b><small>${base?'基準地から':'基準地未設定'}</small></div>
+      </div>
+      <div class="sec"><h4>特徴</h4><p>${esc(r.sp)}</p></div>
+      <div class="sec"><h4>名物・おすすめ料理</h4><div class="dish">${r.dishes.map(d=>`<span>${esc(d)}</span>`).join('')}</div></div>
+      <div class="sec"><h4>店舗情報</h4><div class="info">
+        ${ICON.pin}<div><a href="${dir}" target="_blank" rel="noopener">${esc(r.addr)}</a></div>
+        ${ICON.tel}<div><a href="${tel}">${esc(r.phone)}</a></div>
+        ${ICON.clock}<div>${esc(r.hours)}</div>
+        ${ICON.web}<div><a href="https://${esc(r.web)}" target="_blank" rel="noopener">${esc(r.web)}</a></div>
+      </div></div>
+      <div class="acts">
+        <a class="btn pri" href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Google検索</a>
+        <a class="btn pri" href="#" id="onMap">地図で表示</a>
+        <a class="btn wide" href="https://www.opentable.com/${esc(r.url)}" target="_blank" rel="noopener">OpenTableで予約（Sapphire限定枠）</a>
+      </div>
+    </div>`;
+  $('#sheet').scrollTop=0;$('#sheet').classList.add('on');$('#sheetBg').classList.add('on');
+  $('#onMap').onclick=e=>{e.preventDefault();closeSheet();$('#v-home').scrollTo({top:0,behavior:'smooth'});map.setView([r.lat,r.lng],15);};
+  const gal=$('#gal');gal.onscroll=()=>{const i=Math.round(gal.scrollLeft/gal.clientWidth);
+    document.querySelectorAll('#dots i').forEach((d,k)=>d.classList.toggle('on',k===i));};
+  history.pushState({sheet:1},'');
+}
+// Pull a panel down (while it's scrolled to the top) and let go past ~90px, or flick it, to close it.
+function swipeToClose(el,close){
+  let y0=0,x0=0,t0=0,dy=0,active=false,decided=false;
+  el.addEventListener('touchstart',e=>{const t=e.touches[0];y0=t.clientY;x0=t.clientX;t0=Date.now();dy=0;
+    active=el.scrollTop<=0;decided=false},{passive:true});
+  el.addEventListener('touchmove',e=>{if(!active)return;const t=e.touches[0],d=t.clientY-y0,dx=t.clientX-x0;
+    if(!decided){if(Math.abs(d)<6&&Math.abs(dx)<6)return;decided=true;
+      // sideways = photo gallery swipe, upward = normal scroll
+      if(Math.abs(dx)>Math.abs(d)||d<0||el.scrollTop>0){active=false;return}}
+    dy=Math.max(0,d);e.preventDefault();el.classList.add('dragging');el.style.transform=`translateY(${dy}px)`},{passive:false});
+  el.addEventListener('touchend',()=>{if(!active)return;active=false;el.classList.remove('dragging');
+    const fast=dy>40&&dy/(Date.now()-t0)>0.5;
+    if(dy>90||fast){el.style.transform='translateY(100%)';setTimeout(()=>{close();el.style.transform=''},220)}
+    else el.style.transform='';});
+}
+function closeSheet(fromPop){if(!$('#sheet').classList.contains('on'))return false;
+  $('#sheet').classList.remove('on');$('#sheetBg').classList.remove('on');if(fromPop!==true)history.back();return true}
+$('#sheetBg').onclick=closeSheet;
+swipeToClose($('#sheet'),closeSheet);
+swipeToClose(document.querySelector('.pk'),closePicker);
+// back gesture closes the sheet first, then settings
+window.addEventListener('popstate',()=>{if(closePicker(true))return;if(!closeSheet(true)&&view==='set')show('home',true)});
+
+// ---- views: one home page (map + list), settings behind the header button ----
+const GEAR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+const CLOSE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+let view='home',homeFitted=false;
+function show(v,fromPop){
+  if(v===view)return;
+  if(v==='set')history.pushState({set:1},'');else if(view==='set'&&!fromPop){view=v;history.back();}
+  view=v;
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  $('#hBtn').innerHTML=v==='set'?CLOSE:GEAR;$('#hBtn').classList.toggle('on',v==='set');
+  // the map was laid out while hidden if the app opened on settings, so refit on first return
+  if(v==='home')setTimeout(()=>{if(!homeFitted){homeFitted=true;fitAll()}else map.invalidateSize()},0);
+}
+$('#hBtn').innerHTML=GEAR;
+$('#hBtn').onclick=()=>show(view==='set'?'home':'set');
+$('#bigBtn').onclick=()=>{const c=$('#mapcard');c.classList.toggle('big');
+  $('#bigBtn').textContent=c.classList.contains('big')?'地図を小さく':'地図を大きく';
+  setTimeout(()=>map.invalidateSize(),300);};
+
+// ---- settings ----
+function renderSettings(){
+  $('#cur').innerHTML=base?`現在の基準地<br><b>${esc(base.label)}</b>`:'まだ基準地が設定されていません。';
+  document.querySelectorAll('#unit button').forEach(b=>b.classList.toggle('on',b.dataset.u===unit));
+  $('#about').innerHTML=`Chase Sapphire Reserve 会員向け OpenTable「Exclusive Tables」ロサンゼルスの参加店 ${RESTAURANTS.length} 軒。<br>
+    店舗情報・写真は OpenTable、評価と価格帯は Google（${store.get('gdate',DATA_DATE)} 時点）。距離は直線距離です。地図 © OpenStreetMap。<br>
+    個人が作成した非公式アプリで、Chase・OpenTable・Google とは関係ありません。参加店や予約枠は変わることがあるため、最新情報は OpenTable でご確認ください。`;
+}
+function setBase(b){base=b;store.set('base',b);$('#cands').innerHTML='';$('#msg').textContent='';drawHome();renderAll();show('home');fitAll();}
+async function geocode(){
+  const q=$('#addr').value.trim();if(!q){$('#msg').textContent='住所や地名を入力してください';return}
+  $('#msg').textContent='検索中…';$('#cands').innerHTML='';
+  try{
+    const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=us&accept-language=ja,en&q='+encodeURIComponent(q);
+    let res=await (await fetch(u)).json();
+    if(!res.length){
+      // Nominatim is strict about address form; Photon (also OSM) is fuzzier with landmarks/intersections
+      const pu='https://photon.komoot.io/api/?limit=5&lat=34.05&lon=-118.3&q='+encodeURIComponent(q);
+      const pj=await (await fetch(pu)).json();
+      res=(pj.features||[]).filter(f=>f.properties.countrycode==='US').map(f=>{const p=f.properties;
+        return {lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],
+          display_name:[p.name,[p.housenumber,p.street].filter(Boolean).join(' '),p.city||p.county,p.state].filter(Boolean).join(', ')}});
+    }
+    if(!res.length){$('#msg').textContent='見つかりませんでした。別の書き方で試してください（例: 番地＋市名）';return}
+    $('#msg').textContent='';
+    const label=x=>x.display_name.replace(/, United States.*$/,'').replace(/, アメリカ合衆国.*$/,'');
+    if(res.length===1){setBase({lat:+res[0].lat,lng:+res[0].lon,label:label(res[0])});return}
+    $('#cands').innerHTML='<div style="font-size:13px;color:var(--sub)">候補から選んでください</div>'+res.map((x,i)=>`<button data-i="${i}">${esc(label(x))}</button>`).join('');
+    $('#cands').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=res[+b.dataset.i];setBase({lat:+x.lat,lng:+x.lon,label:label(x)})};
+  }catch(e){$('#msg').textContent='検索に失敗しました（ネット接続を確認してください）'}
+}
+$('#geoBtn').onclick=geocode;
+$('#addr').onkeydown=e=>{if(e.key==='Enter')geocode()};
+$('#hereBtn').onclick=()=>{
+  if(!navigator.geolocation){$('#msg').textContent='この端末では現在地を取得できません';return}
+  $('#msg').textContent='現在地を取得中…';
+  navigator.geolocation.getCurrentPosition(p=>setBase({lat:p.coords.latitude,lng:p.coords.longitude,label:'現在地（'+new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'）'}),
+    ()=>{$('#msg').textContent='現在地を取得できませんでした（位置情報の許可を確認）'},{enableHighAccuracy:true,timeout:15000});
+};
+$('#gkey').value=store.get('gkey','');
+function fmtPrice(pl){const pr=pl.priceRange;
+  if(pr&&pr.startPrice){const a=+pr.startPrice.units,b=pr.endPrice?+pr.endPrice.units:null;return b?`$${a}–${b}`:`$${a}+`}
+  return {PRICE_LEVEL_INEXPENSIVE:'$',PRICE_LEVEL_MODERATE:'$$',PRICE_LEVEL_EXPENSIVE:'$$$',PRICE_LEVEL_VERY_EXPENSIVE:'$$$$'}[pl.priceLevel]||'';}
+$('#gBtn').onclick=async()=>{
+  const key=$('#gkey').value.trim();if(!key){$('#gmsg').textContent='APIキーを入力してください';return}
+  store.set('gkey',key);let ok=0,ng=0;const btn=$('#gBtn');btn.disabled=true;
+  for(const r of RESTAURANTS){
+    $('#gmsg').textContent=`取得中… ${ok+ng+1}/${RESTAURANTS.length}  ${r.name}`;
+    try{
+      const res=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',
+        headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,
+          'X-Goog-FieldMask':'places.displayName,places.rating,places.userRatingCount,places.priceLevel,places.priceRange'},
+        body:JSON.stringify({textQuery:r.name+' '+r.addr,maxResultCount:1,
+          locationBias:{circle:{center:{latitude:r.lat,longitude:r.lng},radius:300}}})});
+      const j=await res.json();
+      if(!res.ok){$('#gmsg').textContent='エラー: '+(j.error&&j.error.message||res.status);btn.disabled=false;return}
+      const pl=j.places&&j.places[0];
+      if(pl&&pl.rating){r.g=[pl.rating,pl.userRatingCount||0,fmtPrice(pl)||(r.g&&r.g[2])||''];gLive[r.id]=r.g;ok++}else ng++;
+    }catch(e){ng++}
+  }
+  store.set('glive',gLive);store.set('gdate',new Date().toLocaleDateString('ja-JP'));btn.disabled=false;
+  $('#gmsg').textContent=`更新しました：${ok}件${ng?`（見つからず ${ng}件）`:''}`;renderAll();
+};
+$('#unit').onclick=e=>{const b=e.target.closest('button');if(!b)return;unit=b.dataset.u;store.set('unit',unit);renderAll()};
+
+function renderAll(){renderChips();renderList();renderPins();renderSettings();}
+// header height varies with the phone's font scale; place the content right under it
+function fitHeader(){document.querySelector('main').style.top=document.querySelector('header').offsetHeight+'px';map.invalidateSize()}
+window.addEventListener('resize',fitHeader);fitHeader();
+renderAll();drawHome();zoomClass();
+if(!base)show('set');
+// first fit only after fonts/header have settled, or the map measures a stale size
+window.addEventListener('load',()=>setTimeout(()=>{fitHeader();fitAll()},150));
+</script>
+</body>
+</html>
