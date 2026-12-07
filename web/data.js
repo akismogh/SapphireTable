@@ -2,8 +2,8 @@
 // 取得日: 2026-10-16。店舗情報は OpenTable、評価・価格帯は Google（Places API、2026-10-16取得）。
 // g = [Google評価, 件数, Google価格帯] / ot = OpenTableの価格帯 / p = OpenTable写真ID
 const DATA_DATE = '2026/10/16';
-// 作者のおすすめ（全員に「◆ おすすめ」として表示）。id のリスト
-const PICKS = [1296898,1305016,1307437,987409];
+// 作者のおすすめの初期値（通常は picks.json から読み込み、アプリの公開ボタンで更新）
+let PICKS = [1296898,1305016,1307437,987409];
 const RESTAURANTS = [
 {id:1361119,name:'Camélia',ja:'フレンチ×和食',en:'French / Japanese',hood:'Arts District',phone:'(213) 800-9750',addr:'1850 Industrial St, Los Angeles, CA 90021',lat:34.035476,lng:-118.23279,ot:'$50+',g:[4.1,214,"$100+"],p:['97330902-2','66683224-3','66683257-3'],url:'r/camelia-los-angeles',web:'cameliadtla.com',hours:'月・木・日 17:00–22:00／金・土 17:00–22:30',sp:'ダウンタウンのアーツ地区にあるフレンチ×日本のビストロ。',dishes:['ウニとトロのトースト','自家製いくらの前菜','鰆の藁焼き','クロックマダム']},
 {id:1218280,name:'Dunsmoor',ja:'アメリカ伝統料理',en:'American',hood:'Glassell Park',phone:'(323) 686-6027',addr:'3501 N Eagle Rock Blvd, Los Angeles, CA 90065',lat:34.116061,lng:-118.23589,ot:'$50+',g:[4.4,425,"$100+"],p:['66468215-3','65759028-2','65759033-2'],url:'r/dunsmoor-los-angeles',web:'dunsmoor.la',hours:'毎日 17:30–22:00',sp:'ブライアン・ダンスムーアが薪火で再解釈するアメリカの伝統料理。ワインバー併設。',dishes:['生牡蠣','ビンナガマグロ','本マグロのトースト','温かいデーツ']},

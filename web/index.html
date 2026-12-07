@@ -237,6 +237,13 @@ select{font-weight:500;appearance:none;-webkit-appearance:none;padding-right:36p
         <div class="row"><button class="btn pri" id="gBtn">評価を更新</button></div>
         <div class="msg" id="gmsg" style="color:var(--sub)"></div>
       </div>
+      <div class="box" id="pubBox" hidden>
+        <h3>おすすめを公開する</h3>
+        <p class="note">今の ♥ お気に入りを、公開サイトの「◆ おすすめ」として全員に見せます（このアプリだけの機能）。GitHub のトークン（SapphireTable リポジトリの Contents 読み書き権限）が必要です。トークンはこの端末にだけ保存されます。</p>
+        <div class="field"><label for="ghkey">GitHub トークン</label><input type="password" id="ghkey" placeholder="github_pat_…" autocomplete="off" spellcheck="false"></div>
+        <div class="row"><button class="btn pri" id="pubBtn">お気に入りをおすすめとして公開</button></div>
+        <div class="msg" id="pubmsg" style="color:var(--sub)"></div>
+      </div>
       <div class="box">
         <h3>このアプリについて</h3>
         <p class="note" id="about"></p>
@@ -320,8 +327,9 @@ $('#fitBtn').onclick=fitAll;
 
 // ---- list ----
 const PICK='◆ おすすめ';
-const isPick=r=>typeof PICKS!=='undefined'&&PICKS.includes(r.id);
-const CATS=['すべて',...(typeof PICKS!=='undefined'&&PICKS.length?[PICK]:[]),'♥ お気に入り','イタリアン','フレンチ','シーフード','ステーキ','アジア','中東・地中海','メキシカン','アメリカン','コース料理','バー'];
+const isPick=r=>PICKS.includes(r.id);
+const cats=()=>['すべて',...(PICKS.length?[PICK]:[]),...CATS];
+const CATS=['♥ お気に入り','イタリアン','フレンチ','シーフード','ステーキ','アジア','中東・地中海','メキシカン','アメリカン','コース料理','バー'];
 function catOf(r){const s=r.ja+' '+r.en;const c=[];
   if(/イタリア/.test(s))c.push('イタリアン');if(/フレンチ|French/.test(s))c.push('フレンチ');
   if(/シーフード|オイスター|Seafood/.test(s))c.push('シーフード');if(/ステーキ|Steak/.test(s))c.push('ステーキ');
@@ -350,7 +358,7 @@ function closePicker(fromPop){if(!$('#pkBg').classList.contains('on'))return fal
   $('#pkBg').classList.remove('on');if(fromPop!==true)history.back();return true}
 $('#pkBg').onclick=e=>{if(e.target.id==='pkBg')closePicker()};
 $('#pkList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const f=pkOnPick;closePicker();f&&f(b.dataset.v)};
-$('#catBtn').onclick=()=>openPicker('ジャンル',CATS.map(c=>[c,c]),filter,v=>{filter=v;renderAll();fitAll()});
+$('#catBtn').onclick=()=>openPicker('ジャンル',cats().map(c=>[c,c]),filter,v=>{filter=v;renderAll();fitAll()});
 $('#sortBtn').onclick=()=>openPicker('並べ替え',SORTS,sortBy,v=>{sortBy=v;store.set('sort',sortBy);renderChips();renderList()});
 function renderList(){
   const a=sorted();$('#count').textContent=a.length+' 軒';
@@ -514,6 +522,37 @@ $('#gBtn').onclick=async()=>{
 $('#unit').onclick=e=>{const b=e.target.closest('button');if(!b)return;unit=b.dataset.u;store.set('unit',unit);renderAll()};
 
 function renderAll(){renderChips();renderList();renderPins();renderSettings();}
+// ---- picks (作者のおすすめ): web/picks.json on the public site, bundled PICKS as fallback ----
+const REPO='akismogh/SapphireTable', SITE='https://akismogh.github.io/SapphireTable/';
+const IN_APP=location.hostname==='appassets.androidplatform.net';
+async function loadPicks(){
+  try{const res=await fetch((IN_APP?SITE:'')+'picks.json?t='+Date.now(),{cache:'no-store'});
+    if(!res.ok)return;const j=await res.json();
+    if(Array.isArray(j.picks)){PICKS=j.picks;if(filter===PICK&&!PICKS.length)filter='すべて';renderAll()}}catch(e){}
+}
+loadPicks();
+if(IN_APP){$('#pubBox').hidden=false;$('#ghkey').value=store.get('ghkey','');}
+$('#pubBtn').onclick=async()=>{
+  const tok=$('#ghkey').value.trim(),msg=$('#pubmsg'),btn=$('#pubBtn');
+  if(!tok){msg.textContent='GitHub トークンを入力してください';return}
+  store.set('ghkey',tok);btn.disabled=true;msg.textContent='公開中…';
+  const ids=RESTAURANTS.filter(r=>favs.has(r.id)).map(r=>r.id);
+  const api=`https://api.github.com/repos/${REPO}/contents/web/picks.json`;
+  const H={'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json'};
+  try{
+    const cur=await fetch(api+'?ref=main',{headers:H,cache:'no-store'});
+    if(cur.status===401){throw new Error('トークンが無効です')}
+    const sha=cur.ok?(await cur.json()).sha:undefined;
+    const body=JSON.stringify({picks:ids,updated:new Date().toISOString()},null,1)+String.fromCharCode(10);
+    const put=await fetch(api,{method:'PUT',headers:H,body:JSON.stringify({
+      message:`Update picks (${ids.length}) from the app`,branch:'main',sha,
+      content:btoa(unescape(encodeURIComponent(body)))})});
+    if(!put.ok){const j=await put.json().catch(()=>({}));throw new Error(j.message||('HTTP '+put.status))}
+    PICKS=ids;renderAll();
+    msg.textContent=`公開しました（${ids.length}軒）。サイトへの反映には1〜2分かかります。`;
+  }catch(e){msg.textContent='エラー: '+e.message}
+  btn.disabled=false;
+};
 // header height varies with the phone's font scale; place the content right under it
 function fitHeader(){document.querySelector('main').style.top=document.querySelector('header').offsetHeight+'px';map.invalidateSize()}
 window.addEventListener('resize',fitHeader);fitHeader();
