@@ -191,6 +191,7 @@ select{font-weight:500;appearance:none;-webkit-appearance:none;padding-right:36p
 .seg button{flex:1;border:0;background:var(--card2);padding:13px;border-radius:18px;color:var(--sub);font-weight:500}
 .seg button.on{background:var(--ice);color:var(--navy);font-weight:600}
 .msg{font-size:13px;color:#e0533d;margin-top:8px;min-height:1em}
+.hint{grid-column:1/-1;background:var(--ice2);color:var(--sub);border-radius:14px;padding:10px 14px;font-size:13px}
 .empty{grid-column:1/-1;padding:40px 20px;text-align:center;color:var(--sub)}
 /* wide screens (PC browser, tablet landscape): map fills the left, compact list scrolls on the right */
 @media (min-width:900px){
@@ -381,14 +382,15 @@ function closePicker(fromPop){if(!$('#pkBg').classList.contains('on'))return fal
   $('#pkBg').classList.remove('on');if(fromPop!==true)history.back();return true}
 $('#pkBg').onclick=e=>{if(e.target.id==='pkBg')closePicker()};
 $('#pkList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const f=pkOnPick;closePicker();f&&f(b.dataset.v)};
-$('#catBtn').onclick=()=>openPicker('ジャンル',cats().map(c=>[c,c]),filter,v=>{filter=v;renderAll();fitAll()});
-$('#sortBtn').onclick=()=>openPicker('並べ替え',SORTS,sortBy,v=>{sortBy=v;store.set('sort',sortBy);renderChips();renderList()});
+$('#catBtn').onclick=()=>openPicker('ジャンル',cats().map(c=>[c,c]),filter,v=>{filter=v;renderAll();fitAll();$('#list').scrollTop=0});
+$('#sortBtn').onclick=()=>openPicker('並べ替え',SORTS,sortBy,v=>{sortBy=v;store.set('sort',sortBy);renderChips();renderList();$('#list').scrollTop=0});
 function renderList(){
   const a=sorted();$('#count').textContent=a.length+' 軒';
-  $('#list').innerHTML=a.length?a.map(r=>`<div class="card" data-id="${r.id}">
+  const hint=sortBy==='fav'&&!a.some(r=>favs.has(r.id))?`<div class="hint">お気に入りがまだありません。写真の ♡ をタップしたお店が先頭に並びます。${location.hostname==='appassets.androidplatform.net'?'':'（お気に入りはこのブラウザごとに保存されます）'}</div>`:'';
+  $('#list').innerHTML=hint+(a.length?a.map(r=>`<div class="card" data-id="${r.id}">
     <div class="ph"><img loading="lazy" src="${photo(r.p[0],400)}" alt="">${r.g?`<span class="rt"><b>★</b> ${r.g[0].toFixed(1)}</span>`:''}${isPick(r)?'<span class="pickb">◆ おすすめ</span>':''}${favBtn(r)}</div>
     <div class="b"><div class="lab">${esc(r.ja)}</div><h3>${esc(r.name)}</h3>
-      <div class="meta"><span>${esc(price(r))}</span>${base?`<span class="dist">${fmtDist(distOf(r))}</span>`:`<span>${esc(r.hood)}</span>`}</div></div></div>`).join(''):`<div class="empty">${filter==='♥ お気に入り'?'まだお気に入りがありません。<br>写真の ♡ をタップすると追加できます。':'該当するレストランがありません'}</div>`;
+      <div class="meta"><span>${esc(price(r))}</span>${base?`<span class="dist">${fmtDist(distOf(r))}</span>`:`<span>${esc(r.hood)}</span>`}</div></div></div>`).join(''):`<div class="empty">${filter==='♥ お気に入り'?'まだお気に入りがありません。<br>写真の ♡ をタップすると追加できます。':'該当するレストランがありません'}</div>`);
 }
 $('#list').onclick=e=>{const c=e.target.closest('.card');if(c)openSheet(+c.dataset.id)};
 function renderPins(){const vis=new Set(visible().map(r=>r.id));
