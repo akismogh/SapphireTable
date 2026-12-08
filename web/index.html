@@ -262,9 +262,12 @@ select{font-weight:500;appearance:none;-webkit-appearance:none;padding-right:36p
         <div class="msg" id="gmsg" style="color:var(--sub)"></div>
       </div>
       <div class="box" id="pubBox" hidden>
-        <h3>おすすめを公開する</h3>
-        <p class="note">今の ♥ お気に入りを、公開サイトの「◆ おすすめ」として全員に見せます（このアプリだけの機能）。GitHub のトークン（SapphireTable リポジトリの Contents 読み書き権限）が必要です。トークンはこの端末にだけ保存されます。</p>
+        <h3>作者用：同期と公開</h3>
+        <p class="note">GitHub のトークン（SapphireTable リポジトリの Contents 読み書き権限）を入れると、♥ お気に入りがスマホのアプリと PC のブラウザで同期されます。トークンはこの端末にだけ保存されます。</p>
         <div class="field"><label for="ghkey">GitHub トークン</label><input type="password" id="ghkey" placeholder="github_pat_…" autocomplete="off" spellcheck="false"></div>
+        <div class="row"><button class="btn" id="syncBtn">今すぐ同期</button></div>
+        <div class="msg" id="syncmsg" style="color:var(--sub)"></div>
+        <p class="note" style="margin-top:14px">今の ♥ お気に入りを、公開サイトの「◆ おすすめ」として全員に見せることもできます。</p>
         <div class="row"><button class="btn pri" id="pubBtn">お気に入りをおすすめとして公開</button></div>
         <div class="msg" id="pubmsg" style="color:var(--sub)"></div>
       </div>
@@ -308,7 +311,7 @@ const HEART='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 function favBtn(r){const on=favs.has(r.id);return `<button class="fav${on?' on':''}" data-fav="${r.id}" aria-label="${on?'お気に入りから外す':'お気に入りに追加'}">${HEART}</button>`}
 function toggleFav(id){favs.has(id)?favs.delete(id):favs.add(id);store.set('fav',[...favs]);
   document.querySelectorAll(`[data-fav="${id}"]`).forEach(b=>b.classList.toggle('on',favs.has(id)));
-  renderList();renderPins();renderChips();}
+  renderList();renderPins();renderChips();if(typeof queueFavPush==='function')queueFavPush();}
 // one delegated handler for every heart (tiles and the detail sheet); it must not also open the sheet
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fav]');if(!b)return;e.stopPropagation();toggleFav(+b.dataset.fav)},true);
 let gLive=store.get('glive',{});
@@ -557,7 +560,72 @@ async function loadPicks(){
     if(Array.isArray(j.picks)){PICKS=j.picks;if(filter===PICK&&!PICKS.length)filter='すべて';renderAll()}}catch(e){}
 }
 loadPicks();
-if(IN_APP){$('#pubBox').hidden=false;$('#ghkey').value=store.get('ghkey','');}
+// owner tools: always in the phone app; on the web only after opening the site once with ?owner
+if(new URLSearchParams(location.search).has('owner'))store.set('owner',1);
+if(IN_APP||store.get('owner',0)){$('#pubBox').hidden=false;$('#ghkey').value=store.get('ghkey','');}
+
+// ---- favourites sync (owner only): sync/favs.json in the repo via the GitHub contents API ----
+// Outside web/, so a sync commit does not redeploy the site. Last write wins; the first sync on a
+// device merges its local favourites with the remote ones so nothing is lost.
+const FAV_API=`https://api.github.com/repos/${REPO}/contents/sync/favs.json`;
+let favSha=null,pushTimer=null,syncChain=Promise.resolve();
+const ghTok=()=>store.get('ghkey','');
+const ghH=()=>({'Authorization':'Bearer '+ghTok(),'Accept':'application/vnd.github+json'});
+const b64enc=t=>btoa(unescape(encodeURIComponent(t))), b64dec=t=>decodeURIComponent(escape(atob(t.replace(/\s/g,''))));
+function syncMsg(t){$('#syncmsg').textContent=t}
+function applyFavs(ids){
+  const next=new Set(ids.filter(id=>RESTAURANTS.some(r=>r.id===id)));
+  if(next.size===favs.size&&[...next].every(id=>favs.has(id)))return false;
+  favs=next;store.set('fav',[...favs]);
+  document.querySelectorAll('[data-fav]').forEach(b=>b.classList.toggle('on',favs.has(+b.dataset.fav)));
+  renderList();renderPins();renderChips();return true;
+}
+async function getRemote(){
+  const r=await fetch(FAV_API+'?ref=main&t='+Date.now(),{headers:ghH(),cache:'no-store'});
+  if(r.status===404){favSha=null;return null}
+  if(r.status===401)throw new Error('トークンが無効です');
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json();favSha=j.sha;
+  const d=JSON.parse(b64dec(j.content));return Array.isArray(d.favs)?d.favs:[];
+}
+async function putRemote(){
+  const body=JSON.stringify({favs:[...favs],updated:new Date().toISOString(),from:IN_APP?'phone':'web'})+String.fromCharCode(10);
+  for(let i=0;i<2;i++){
+    const r=await fetch(FAV_API,{method:'PUT',headers:ghH(),body:JSON.stringify({
+      message:`Sync favorites (${favs.size}) from ${IN_APP?'phone':'web'}`,branch:'main',content:b64enc(body),...(favSha?{sha:favSha}:{})})});
+    if(r.ok){favSha=(await r.json()).content.sha;return}
+    if(r.status===409||r.status===422){await getRemote();continue}  // stale sha: refresh it, keep our set
+    const j=await r.json().catch(()=>({}));throw new Error(j.message||('HTTP '+r.status));
+  }
+  throw new Error('同期が衝突しました。もう一度お試しください');
+}
+const stamp=()=>new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+function runSync(job){syncChain=syncChain.then(job).catch(e=>syncMsg('同期エラー: '+e.message));return syncChain}
+function pullFavs(){
+  if(!ghTok()||pushTimer)return;
+  return runSync(async()=>{
+    const remote=await getRemote();
+    if(!store.get('fsynced',0)){   // first sync on this device: union
+      applyFavs([...new Set([...(remote||[]),...favs])]);
+      if(!remote||favs.size!==remote.length||[...favs].some(id=>!remote.includes(id)))await putRemote();
+      store.set('fsynced',1);
+    }else if(remote)applyFavs(remote);
+    else await putRemote();
+    syncMsg(`同期済み（${favs.size}軒・${stamp()}）`);
+  });
+}
+function queueFavPush(){
+  if(!ghTok())return;
+  clearTimeout(pushTimer);syncMsg('同期待ち…');
+  pushTimer=setTimeout(()=>{pushTimer=null;runSync(async()=>{
+    if(!favSha&&store.get('fsynced',0))await getRemote();
+    await putRemote();syncMsg(`同期済み（${favs.size}軒・${stamp()}）`);})},900);
+}
+$('#ghkey').addEventListener('change',()=>{store.set('ghkey',$('#ghkey').value.trim());store.set('fsynced',0);pullFavs()});
+$('#syncBtn').onclick=()=>{store.set('ghkey',$('#ghkey').value.trim());if(!ghTok()){syncMsg('GitHub トークンを入力してください');return}pullFavs()};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pullFavs()});
+window.addEventListener('focus',()=>pullFavs());
+pullFavs();
 $('#pubBtn').onclick=async()=>{
   const tok=$('#ghkey').value.trim(),msg=$('#pubmsg'),btn=$('#pubBtn');
   if(!tok){msg.textContent='GitHub トークンを入力してください';return}
