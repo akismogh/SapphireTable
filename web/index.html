@@ -42,8 +42,11 @@ header .sub{font-size:13px;color:var(--sub);margin:4px 0 0 21px;white-space:nowr
 main{position:fixed;left:0;right:0;top:calc(var(--top) + 60px);bottom:0}
 .view{position:absolute;inset:0;display:none;overflow:auto}
 .view.on{display:block}
-.mapcard{position:relative;height:42vh;min-height:240px;margin:6px 14px 14px;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);transition:height .25s ease}
-.mapcard.big{height:68vh}
+.mapcard{position:relative;flex:none;height:34vh;min-height:210px;margin:6px 14px 12px;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);transition:height .25s ease}
+.mapcard.big{height:58vh}
+#v-home.on{display:flex;flex-direction:column;overflow:hidden}
+#v-home .sortrow{flex:none}
+#v-home .list{flex:1;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:max-content;overscroll-behavior:contain}
 #map{position:absolute;inset:0}
 
 /* toolbar */
@@ -81,9 +84,9 @@ select{font-weight:500;appearance:none;-webkit-appearance:none;padding-right:36p
 .card{background:var(--card);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);cursor:pointer;display:flex;flex-direction:column}
 .card .ph{position:relative;margin:8px 8px 0;border-radius:20px;overflow:hidden;aspect-ratio:4/3;background:var(--ice2)}
 .card .ph img{width:100%;height:100%;object-fit:cover;display:block}
-.pick{display:inline-flex;align-items:center;gap:4px;background:var(--blue);color:#fff;border-radius:10px;padding:3px 9px;font-size:12px;font-weight:600;letter-spacing:.02em}
-.card .pick{position:absolute;left:8px;bottom:8px;box-shadow:0 2px 8px rgba(20,33,58,.25)}
-.hd .pick{margin-bottom:8px}
+.pickb{display:inline-flex;align-items:center;gap:4px;background:var(--blue);color:#fff;border-radius:10px;padding:3px 9px;font-size:12px;font-weight:600;letter-spacing:.02em}
+.card .pickb{position:absolute;left:8px;bottom:8px;box-shadow:0 2px 8px rgba(20,33,58,.25)}
+.hd .pickb{margin-bottom:8px}
 .fav{position:absolute;right:8px;top:8px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.94);
   display:grid;place-items:center;color:#9aa5b6;box-shadow:0 2px 8px rgba(16,27,45,.15);padding:0}
 .fav svg{width:19px;height:19px}
@@ -363,7 +366,7 @@ $('#sortBtn').onclick=()=>openPicker('並べ替え',SORTS,sortBy,v=>{sortBy=v;st
 function renderList(){
   const a=sorted();$('#count').textContent=a.length+' 軒';
   $('#list').innerHTML=a.length?a.map(r=>`<div class="card" data-id="${r.id}">
-    <div class="ph"><img loading="lazy" src="${photo(r.p[0],400)}" alt="">${r.g?`<span class="rt"><b>★</b> ${r.g[0].toFixed(1)}</span>`:''}${isPick(r)?'<span class="pick">◆ おすすめ</span>':''}${favBtn(r)}</div>
+    <div class="ph"><img loading="lazy" src="${photo(r.p[0],400)}" alt="">${r.g?`<span class="rt"><b>★</b> ${r.g[0].toFixed(1)}</span>`:''}${isPick(r)?'<span class="pickb">◆ おすすめ</span>':''}${favBtn(r)}</div>
     <div class="b"><div class="lab">${esc(r.ja)}</div><h3>${esc(r.name)}</h3>
       <div class="meta"><span>${esc(price(r))}</span>${base?`<span class="dist">${fmtDist(distOf(r))}</span>`:`<span>${esc(r.hood)}</span>`}</div></div></div>`).join(''):`<div class="empty">${filter==='♥ お気に入り'?'まだお気に入りがありません。<br>写真の ♡ をタップすると追加できます。':'該当するレストランがありません'}</div>`;
 }
@@ -387,7 +390,7 @@ function openSheet(id){
     <div class="gal" id="gal">${r.p.map(p=>`<img src="${photo(p,800)}" alt="">`).join('')}</div></div>
     <div class="dots" id="dots">${r.p.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>
     <div class="sb">
-      <div class="hd">${favBtn(r)}${isPick(r)?'<span class="pick">◆ 作者のおすすめ</span>':''}<div class="lab">${esc(r.ja)} · ${esc(r.hood)}</div>
+      <div class="hd">${favBtn(r)}${isPick(r)?'<span class="pickb">◆ 作者のおすすめ</span>':''}<div class="lab">${esc(r.ja)} · ${esc(r.hood)}</div>
         <h2>${esc(r.name)}</h2><div class="en">${esc(r.en)}</div></div>
       <div class="stat">
         <div><b>${r.g?r.g[0].toFixed(1)+'<span class="stars" style="font-size:15px"> ★</span>':'—'}</b><small>${r.g?'Google '+r.g[1].toLocaleString()+'件':'Google評価'}</small></div>
@@ -409,7 +412,7 @@ function openSheet(id){
       </div>
     </div>`;
   $('#sheet').scrollTop=0;$('#sheet').classList.add('on');$('#sheetBg').classList.add('on');
-  $('#onMap').onclick=e=>{e.preventDefault();closeSheet();$('#v-home').scrollTo({top:0,behavior:'smooth'});map.setView([r.lat,r.lng],15);};
+  $('#onMap').onclick=e=>{e.preventDefault();closeSheet();map.setView([r.lat,r.lng],15);};
   const gal=$('#gal');gal.onscroll=()=>{const i=Math.round(gal.scrollLeft/gal.clientWidth);
     document.querySelectorAll('#dots i').forEach((d,k)=>d.classList.toggle('on',k===i));};
   history.pushState({sheet:1},'');
