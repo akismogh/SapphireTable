@@ -263,12 +263,12 @@ select{font-weight:500;appearance:none;-webkit-appearance:none;padding-right:36p
       </div>
       <div class="box" id="pubBox" hidden>
         <h3>作者用：同期と公開</h3>
-        <p class="note">GitHub のトークン（SapphireTable リポジトリの Contents 読み書き権限）を入れると、♥ お気に入りがスマホのアプリと PC のブラウザで同期されます。トークンはこの端末にだけ保存されます。</p>
+        <p class="note">GitHub のトークン（SapphireTable リポジトリの Contents 読み書き権限）を入れると、♥ お気に入りがスマホのアプリと PC のブラウザで同期され、公開サイトの「◆ おすすめ」にも自動で反映されます。トークンはこの端末にだけ保存されます。</p>
         <div class="field"><label for="ghkey">GitHub トークン</label><input type="password" id="ghkey" placeholder="github_pat_…" autocomplete="off" spellcheck="false"></div>
         <div class="row"><button class="btn" id="syncBtn">今すぐ同期</button></div>
         <div class="msg" id="syncmsg" style="color:var(--sub)"></div>
-        <p class="note" style="margin-top:14px">今の ♥ お気に入りを、公開サイトの「◆ おすすめ」として全員に見せることもできます。</p>
-        <div class="row"><button class="btn pri" id="pubBtn">お気に入りをおすすめとして公開</button></div>
+        <p class="note" style="margin-top:14px">♥ お気に入りは、そのまま公開サイトの「◆ おすすめ」として全員に表示されます（付け外しすると自動で更新、反映まで1〜2分）。</p>
+        <div class="row"><button class="btn" id="pubBtn">おすすめを今すぐ更新</button></div>
         <div class="msg" id="pubmsg" style="color:var(--sub)"></div>
       </div>
       <div class="box">
@@ -599,6 +599,27 @@ async function putRemote(){
   }
   throw new Error('同期が衝突しました。もう一度お試しください');
 }
+// ◆ おすすめ follow the owner's favourites automatically: web/picks.json is rewritten whenever they differ
+const PICKS_API=`https://api.github.com/repos/${REPO}/contents/web/picks.json`;
+async function ensurePicks(verbose){
+  const msg=$('#pubmsg');
+  const ids=RESTAURANTS.filter(r=>favs.has(r.id)).map(r=>r.id);
+  const cur=await fetch(PICKS_API+'?ref=main&t='+Date.now(),{headers:ghH(),cache:'no-store'});
+  if(cur.status===401)throw new Error('トークンが無効です');
+  let sha,live=[];
+  if(cur.ok){const j=await cur.json();sha=j.sha;try{live=JSON.parse(b64dec(j.content)).picks||[]}catch(e){}}
+  const same=live.length===ids.length&&ids.every(id=>live.includes(id));
+  if(!same){
+    msg.textContent='おすすめを更新中…';
+    const body=JSON.stringify({picks:ids,updated:new Date().toISOString()},null,1)+String.fromCharCode(10);
+    const put=await fetch(PICKS_API,{method:'PUT',headers:ghH(),body:JSON.stringify({
+      message:`Update picks (${ids.length}) from ${IN_APP?'phone':'web'}`,branch:'main',content:b64enc(body),...(sha?{sha}:{})})});
+    if(!put.ok){const j=await put.json().catch(()=>({}));throw new Error('おすすめ: '+(j.message||('HTTP '+put.status)))}
+  }
+  const changed=PICKS.length!==ids.length||ids.some(id=>!PICKS.includes(id));
+  PICKS=ids;if(changed){if(filter===PICK&&!PICKS.length)filter='すべて';renderList();renderChips()}
+  if(!same||verbose)msg.textContent=same?`おすすめは最新です（${ids.length}軒）`:`おすすめを更新しました（${ids.length}軒）。サイトへの反映には1〜2分かかります。`;
+}
 const stamp=()=>new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
 function runSync(job){syncChain=syncChain.then(job).catch(e=>syncMsg('同期エラー: '+e.message));return syncChain}
 function pullFavs(){
@@ -612,6 +633,7 @@ function pullFavs(){
     }else if(remote)applyFavs(remote);
     else await putRemote();
     syncMsg(`同期済み（${favs.size}軒・${stamp()}）`);
+    await ensurePicks();
   });
 }
 function queueFavPush(){
@@ -619,33 +641,18 @@ function queueFavPush(){
   clearTimeout(pushTimer);syncMsg('同期待ち…');
   pushTimer=setTimeout(()=>{pushTimer=null;runSync(async()=>{
     if(!favSha&&store.get('fsynced',0))await getRemote();
-    await putRemote();syncMsg(`同期済み（${favs.size}軒・${stamp()}）`);})},900);
+    await putRemote();syncMsg(`同期済み（${favs.size}軒・${stamp()}）`);
+    await ensurePicks();})},900);
 }
 $('#ghkey').addEventListener('change',()=>{store.set('ghkey',$('#ghkey').value.trim());store.set('fsynced',0);pullFavs()});
 $('#syncBtn').onclick=()=>{store.set('ghkey',$('#ghkey').value.trim());if(!ghTok()){syncMsg('GitHub トークンを入力してください');return}pullFavs()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pullFavs()});
 window.addEventListener('focus',()=>pullFavs());
 pullFavs();
-$('#pubBtn').onclick=async()=>{
-  const tok=$('#ghkey').value.trim(),msg=$('#pubmsg'),btn=$('#pubBtn');
-  if(!tok){msg.textContent='GitHub トークンを入力してください';return}
-  store.set('ghkey',tok);btn.disabled=true;msg.textContent='公開中…';
-  const ids=RESTAURANTS.filter(r=>favs.has(r.id)).map(r=>r.id);
-  const api=`https://api.github.com/repos/${REPO}/contents/web/picks.json`;
-  const H={'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json'};
-  try{
-    const cur=await fetch(api+'?ref=main',{headers:H,cache:'no-store'});
-    if(cur.status===401){throw new Error('トークンが無効です')}
-    const sha=cur.ok?(await cur.json()).sha:undefined;
-    const body=JSON.stringify({picks:ids,updated:new Date().toISOString()},null,1)+String.fromCharCode(10);
-    const put=await fetch(api,{method:'PUT',headers:H,body:JSON.stringify({
-      message:`Update picks (${ids.length}) from the app`,branch:'main',sha,
-      content:btoa(unescape(encodeURIComponent(body)))})});
-    if(!put.ok){const j=await put.json().catch(()=>({}));throw new Error(j.message||('HTTP '+put.status))}
-    PICKS=ids;renderAll();
-    msg.textContent=`公開しました（${ids.length}軒）。サイトへの反映には1〜2分かかります。`;
-  }catch(e){msg.textContent='エラー: '+e.message}
-  btn.disabled=false;
+$('#pubBtn').onclick=()=>{
+  store.set('ghkey',$('#ghkey').value.trim());
+  if(!ghTok()){$('#pubmsg').textContent='GitHub トークンを入力してください';return}
+  runSync(()=>ensurePicks(true));
 };
 // header height varies with the phone's font scale; place the content right under it
 function fitHeader(){document.querySelector('main').style.top=document.querySelector('header').offsetHeight+'px';map.invalidateSize()}
