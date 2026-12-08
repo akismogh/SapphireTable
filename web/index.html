@@ -369,8 +369,9 @@ function sorted(){const a=visible().slice();
   const by={dist:(x,y)=>(distOf(x)??0)-(distOf(y)??0)||x.name.localeCompare(y.name),
     rating:(x,y)=>(y.g?y.g[0]:0)-(x.g?x.g[0]:0)||(y.g?y.g[1]:0)-(x.g?x.g[1]:0),
     reviews:(x,y)=>(y.g?y.g[1]:0)-(x.g?x.g[1]:0),name:(x,y)=>x.name.localeCompare(y.name)};
-  // favourites first, then nearest (or by name when no base is set)
-  by.fav=(x,y)=>(favs.has(y.id)-favs.has(x.id))||(base?by.dist(x,y):by.name(x,y));
+  // favourites first, then the author's picks (◆ おすすめ), then the rest; nearest (or by name) within each group
+  const rank=r=>favs.has(r.id)?0:isPick(r)?1:2;
+  by.fav=(x,y)=>(rank(x)-rank(y))||(base?by.dist(x,y):by.name(x,y));
   return a.sort(by[sortBy]||by.name);}
 const SORTS=[['dist','近い順'],['rating','Google評価順'],['reviews','口コミ数順'],['fav','お気に入りを先に'],['name','名前順']];
 function renderChips(){$('#catBtn span').textContent=filter;
